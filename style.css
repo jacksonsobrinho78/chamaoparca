@@ -204,3 +204,41 @@ legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
   width: max-content; max-width: calc(100% - 32px); transition: .25s;
 }
 .aviso.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- visual novo: mascote e grupos ---------- */
+.hero { padding-bottom: 20px; overflow: hidden; }
+.hero-mascote { display: flex; align-items: flex-end; gap: 4px; margin: 8px 0 10px; }
+.hero-texto { flex: 1; }
+.balao {
+  position: relative; display: inline-block; background: #fff; color: var(--tinta);
+  padding: 10px 14px; border-radius: 18px 18px 4px 18px; font-size: 15px; line-height: 1.25;
+  box-shadow: 0 6px 16px rgba(0,0,0,.18); margin-top: 6px;
+}
+.balao b { color: var(--verde); font-size: 19px; }
+.balao::after {
+  content: ""; position: absolute; right: -8px; bottom: 6px;
+  border: 8px solid transparent; border-left-color: #fff; border-right: 0;
+}
+.hero-frase { margin: 12px 0 0; font-size: 14px; }
+.mascote { width: 132px; height: auto; margin: -6px -10px -26px 0; filter: drop-shadow(0 8px 10px rgba(0,0,0,.2)); animation: acenar 3.5s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes acenar { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-3deg); } 86% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .mascote { animation: none; } }
+
+.cat { box-shadow: 0 2px 6px rgba(15,92,77,.06); }
+.cat-icone { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #e6f4ef; font-size: 26px; }
+.cat-comer .cat-icone { background: #fff1d6; }
+.cat-qtd { background: var(--verde); color: #fff; border-radius: 999px; min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; font-weight: 700; top: 6px; right: 6px; }
+.cat-comer .cat-qtd { background: #e08a00; }
+
+.nao-achou {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 26px; text-align: left;
+  background: #fff8e6; border: 1.5px dashed #f0c14b; border-radius: var(--raio); padding: 10px 14px; color: var(--tinta); font-size: 14px; line-height: 1.35;
+}
+.nao-achou b { font-size: 15px; }
+
+.vazio-mascote { display: block; margin: 0 auto 6px; }
+.pedido-topo { display: flex; align-items: center; gap: 10px; margin-right: 24px; }
+.pedido-topo h3 { margin: 0; }
+.linha-btns.dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.linha-btns.dupla .btn { padding: 12px 8px; font-size: 14px; }
+.linha-btns.dupla .btn:only-child { grid-column: 1 / -1; }

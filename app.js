@@ -115,7 +115,13 @@ function telaInicio() {
       <div class="logo">Chama o <span>Parça</span></div>
       <button class="cidade" onclick="location.hash='#/cidade'">📍 ${esc(nomeCidade())} ▾</button>
     </div>
-    <p class="hero-frase">Os profissionais que os seus vizinhos indicam, a um toque do WhatsApp.</p>
+    <div class="hero-mascote">
+      <div class="hero-texto">
+        <div class="balao">Precisou?<br/><b>Chama o Parça!</b></div>
+        <p class="hero-frase">Gente de confiança que os seus vizinhos indicam, a um toque do WhatsApp.</p>
+      </div>
+      <img class="mascote" src="parca.svg" alt="Parça, o mascote, fazendo joinha" width="150" height="164" />
+    </div>
     <form class="busca" onsubmit="event.preventDefault(); location.hash = '#/busca/' + encodeURIComponent(this.q.value.trim())">
       <input name="q" type="search" placeholder="Do que você precisa? Ex.: encanador" autocomplete="off" />
       <button type="button" class="mic" onclick="buscarPorVoz(this)" aria-label="Buscar falando">🎤</button>
@@ -124,27 +130,38 @@ function telaInicio() {
   </section>
 
   <main class="conteudo">
-    <h2>Categorias</h2>
-    <div class="grade">
-      ${CATEGORIAS.map(c => `
-        <a class="cat" href="#/c/${c.id}">
-          <span class="cat-icone">${c.icone}</span>
-          <span class="cat-nome">${esc(c.nome)}</span>
-          <span class="cat-qtd">${contagem(c.id) || "—"}</span>
-        </a>`).join("")}
-    </div>
+    ${grupoCategorias("casa", "🏠 Serviços para sua casa", contagem)}
+    ${grupoCategorias("comer", "🍴 Comer e beber", contagem)}
 
     ${destaques.length ? `<h2>Em destaque</h2><div class="lista">${destaques.map(cartao).join("")}</div>` : ""}
     <h2>Mais indicados pelos vizinhos</h2>
     <div class="lista">${maisIndicados.map(cartao).join("")}</div>
 
+    <button class="nao-achou" onclick="abrirPedido()">
+      <img src="parca.svg" alt="" width="54" height="59" />
+      <span><b>Não achou o que precisa?</b><br/>Fala pro Parça que a gente procura pra você.</span>
+    </button>
+
     <a class="banner-pro" href="#/cadastro">
-      <b>Você é profissional?</b>
+      <b>Você é profissional ou tem um comércio?</b>
       <span>Cadastre-se grátis e receba clientes direto no seu WhatsApp. Sem pagar por cliente.</span>
       <span class="banner-btn">Quero me cadastrar ›</span>
     </a>
     <p class="rodape">Protótipo · dados de exemplo</p>
   </main>`;
+}
+
+function grupoCategorias(grupo, titulo, contagem) {
+  return `
+    <h2>${titulo}</h2>
+    <div class="grade">
+      ${CATEGORIAS.filter(c => c.grupo === grupo).map(c => `
+        <a class="cat cat-${grupo}" href="#/c/${c.id}">
+          <span class="cat-icone">${c.icone}</span>
+          <span class="cat-nome">${esc(c.nome)}</span>
+          ${contagem(c.id) ? `<span class="cat-qtd">${contagem(c.id)}</span>` : ""}
+        </a>`).join("")}
+    </div>`;
 }
 
 function filtroBairro(selecionado, base) {
@@ -170,17 +187,19 @@ function telaCategoria(id, params) {
   ${topo(`${cat.icone} ${esc(cat.nome)}`)}
   <main class="conteudo">
     ${filtroBairro(bairro, `#/c/${id}`)}
-    ${lista.length ? `<div class="lista">${lista.map(cartao).join("")}</div>` : vazio(`Ainda não temos ${cat.nome.toLowerCase()} ${bairro ? "que atenda no " + bairro : "aqui"}.`)}
+    ${lista.length ? `<div class="lista">${lista.map(cartao).join("")}</div>` : vazio(`Ainda não temos ${cat.nome.toLowerCase()} ${bairro ? "no " + bairro : "por aqui"}.`, cat.nome + (bairro ? " no " + bairro : ""))}
   </main>`;
 }
 
-function vazio(msg) {
+function vazio(msg, oQue = "") {
   return `
   <div class="vazio">
-    <div class="vazio-icone">🤷</div>
-    <p>${esc(msg)}</p>
-    <p class="vazio-dica">Conhece alguém bom? Indique para ele se cadastrar.</p>
-    <button class="btn secundario" onclick="compartilharApp()">Convidar um profissional</button>
+    <img class="vazio-mascote" src="parca.svg" alt="" width="110" height="120" />
+    <p><b>${esc(msg)}</b></p>
+    <p class="vazio-dica">Deixa com o Parça: conta o que você precisa e a gente procura alguém de confiança pra você.</p>
+    <button class="btn principal" onclick="abrirPedido(decodeURIComponent('${encodeURIComponent(oQue).replace(/'/g, "%27")}'))">Pedir pro Parça</button>
+    <p class="vazio-dica" style="margin-top:22px">Conhece alguém bom nisso?</p>
+    <button class="btn secundario" onclick="compartilharApp()">Convidar para se cadastrar</button>
   </div>`;
 }
 
@@ -208,7 +227,7 @@ function telaBusca(q) {
   ${topo(`Busca: “${esc(q)}”`)}
   <main class="conteudo">
     ${cats.length ? `<div class="chips">${cats.map(c => `<a class="chip" href="#/c/${c.id}">${c.icone} ${esc(c.nome)}</a>`).join("")}</div>` : ""}
-    ${lista.length ? `<div class="lista">${lista.map(cartao).join("")}</div>` : vazio(`Nada encontrado para “${q}”.`)}
+    ${lista.length ? `<div class="lista">${lista.map(cartao).join("")}</div>` : (registrarBuscaVazia(q), vazio(`Ainda não achamos “${q}”.`, q))}
   </main>`;
 }
 
@@ -217,7 +236,9 @@ function telaPerfil(id) {
   if (!p) return `${topo("Não encontrado")}<main class="conteudo">${vazio("Esse profissional não está mais aqui.")}</main>`;
   const cat = categoria(p.categoria);
   const m = media(p);
-  const anos = new Date().getFullYear() - p.desde;
+  const anos = p.desde ? new Date().getFullYear() - p.desde : null;
+  const comercio = p.tipo === "comercio";
+  const mapa = p.endereco ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.endereco.split("(")[0] + ", " + nomeCidade())}` : "";
   return `
   ${topo(esc(cat.nome))}
   <main class="conteudo perfil">
@@ -231,15 +252,19 @@ function telaPerfil(id) {
 
     <button class="btn whatsapp" onclick="chamarWhats('${p.id}')">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.2-.2-.4-.3z"/></svg>
-      Chamar no WhatsApp
+      ${comercio ? "Pedir no WhatsApp" : "Chamar no WhatsApp"}
     </button>
+    ${comercio ? `<div class="linha-btns dupla">
+      ${p.cardapio ? `<a class="btn secundario" href="${esc(p.cardapio)}" target="_blank" rel="noopener">📋 Ver cardápio</a>` : ""}
+      ${mapa ? `<a class="btn secundario" href="${mapa}" target="_blank" rel="noopener">🗺️ Como chegar</a>` : ""}
+    </div>` : ""}
 
     <div class="bloco">
       <p>${esc(p.descricao)}</p>
       <dl class="dados">
-        <dt>Atende em</dt><dd>${p.bairros.map(esc).join(", ")}</dd>
+        ${comercio && p.endereco ? `<dt>Endereço</dt><dd>${esc(p.endereco)}</dd>` : `<dt>Atende em</dt><dd>${p.bairros.map(esc).join(", ")}</dd>`}
         <dt>Horário</dt><dd>${esc(p.horario)}</dd>
-        <dt>Experiência</dt><dd>${anos > 0 ? `${anos} ano${anos > 1 ? "s" : ""} de profissão` : "Começando agora"}</dd>
+        ${anos === null ? "" : `<dt>Experiência</dt><dd>${anos > 0 ? `${anos} ano${anos > 1 ? "s" : ""} ${comercio ? "na cidade" : "de profissão"}` : "Começando agora"}</dd>`}
       </dl>
     </div>
 
@@ -280,7 +305,7 @@ function telaCidade() {
 function telaCadastro() {
   const bairros = BAIRROS[estado.cidade] || [];
   return `
-  ${topo("Sou profissional")}
+  ${topo("Cadastre seu serviço")}
   <main class="conteudo">
     <div class="bloco destaque-info">
       <b>Grátis para aparecer.</b> Os clientes chamam você direto no WhatsApp. Você nunca paga por cliente.
@@ -291,7 +316,8 @@ function telaCadastro() {
       <label>O que você faz
         <select name="categoria" required>
           <option value="">Escolha…</option>
-          ${CATEGORIAS.map(c => `<option value="${c.id}">${c.icone} ${esc(c.nome)}</option>`).join("")}
+          <optgroup label="Serviços para casa">${CATEGORIAS.filter(c => c.grupo === "casa").map(c => `<option value="${c.id}">${c.icone} ${esc(c.nome)}</option>`).join("")}</optgroup>
+          <optgroup label="Comer e beber">${CATEGORIAS.filter(c => c.grupo === "comer").map(c => `<option value="${c.id}">${c.icone} ${esc(c.nome)}</option>`).join("")}</optgroup>
         </select>
       </label>
       <label>WhatsApp<input name="whatsapp" required inputmode="tel" placeholder="(48) 9 0000-0000" /></label>
@@ -313,6 +339,7 @@ function telaCadastro() {
 function telaAdmin() {
   const pendentes = LS.get("cp_cadastros", []);
   const cliques = LS.get("cp_cliques", {});
+  const pedidos = LS.get("cp_pedidos", []).slice().reverse();
   const profs = todosProfissionais();
   const ranking = profs.map(p => ({ p, n: cliques[p.id] || 0 })).filter(x => x.n).sort((a, b) => b.n - a.n);
   return `
@@ -331,6 +358,10 @@ function telaAdmin() {
         </div>
       </div>`).join("") : `<p class="suave">Nenhum cadastro novo.</p>`}
 
+    <h2>O que o povo pediu e não achou</h2>
+    ${pedidos.length ? `<div class="bloco">${pedidos.map(x => `<div class="linha-ranking"><span>${esc(x.oque)}${x.bairro ? ` <span class="suave">(${esc(x.bairro)})</span>` : ""}${x.contato ? ` <span class="suave">· ${esc(x.contato)}</span>` : ""}</span><span class="suave">${esc(x.origem)}</span></div>`).join("")}</div>` : `<p class="suave">Nenhum pedido ainda.</p>`}
+    <p class="suave">É a sua lista de quem cadastrar primeiro.</p>
+
     <h2>Cliques no WhatsApp (neste aparelho)</h2>
     ${ranking.length ? `<div class="bloco">${ranking.map(x => `<div class="linha-ranking"><span>${esc(x.p.nome)}</span><b>${x.n}</b></div>`).join("")}</div>` : `<p class="suave">Ainda sem cliques.</p>`}
     <p class="suave">Na versão de verdade, esse número é o que você mostra ao profissional para vender o Destaque.</p>
@@ -346,8 +377,10 @@ function chamarWhats(id) {
   const cliques = LS.get("cp_cliques", {});
   cliques[id] = (cliques[id] || 0) + 1;
   LS.set("cp_cliques", cliques);
-  const msg = `Oi, ${p.nome}! Te achei no Chama o Parça. Preciso de um orçamento de ${categoria(p.categoria).nome.toLowerCase()}.`;
-  aviso("Protótipo: o número é de exemplo, então a conversa não vai chegar a ninguém.");
+  const msg = p.tipo === "comercio"
+    ? `Oi, ${p.nome}! Vi vocês no Chama o Parça e quero fazer um pedido.`
+    : `Oi, ${p.nome}! Te achei no Chama o Parça. Preciso de um orçamento de ${categoria(p.categoria).nome.toLowerCase()}.`;
+  if (p.whatsapp.startsWith("55489000")) aviso("Protótipo: o número é de exemplo, então a conversa não vai chegar a ninguém.");
   setTimeout(() => window.open(`https://wa.me/${p.whatsapp}?text=${encodeURIComponent(msg)}`, "_blank"), 700);
 }
 
@@ -425,7 +458,7 @@ function recusar(i) {
 
 function zerarDados() {
   if (!confirm("Apagar indicações, cadastros e cliques de teste deste aparelho?")) return;
-  ["cp_indicacoes", "cp_cadastros", "cp_aprovados", "cp_cliques"].forEach(k => localStorage.removeItem(k));
+  ["cp_indicacoes", "cp_cadastros", "cp_aprovados", "cp_cliques", "cp_pedidos"].forEach(k => localStorage.removeItem(k));
   render();
   aviso("Dados de teste apagados.");
 }
@@ -451,6 +484,41 @@ function compartilharApp() {
 function compartilharProf(id) {
   const p = buscarProf(id);
   compartilhar(`Olha esse ${categoria(p.categoria).nome.toLowerCase()} que achei no Chama o Parça: ${p.nome}.`);
+}
+
+// ---------- pedir pro Parça (quando não tem o serviço) ----------
+
+function abrirPedido(oQue = "") {
+  const bairros = BAIRROS[estado.cidade] || [];
+  abrirModal(`
+    <div class="pedido-topo"><img src="parca.svg" alt="" width="64" height="70" /><h3>Fala pro Parça do que você precisa</h3></div>
+    <form class="form" onsubmit="salvarPedido(event)">
+      <label>O que você procura?<input name="oque" required maxlength="80" value="${esc(oQue)}" placeholder="Ex.: pizzaria, eletricista, conserto de geladeira" /></label>
+      <label>Bairro
+        <select name="bairro"><option value="">Tanto faz</option>${bairros.map(b => `<option>${esc(b)}</option>`).join("")}</select>
+      </label>
+      <label>Seu WhatsApp (opcional, pra gente te avisar)<input name="contato" inputmode="tel" maxlength="20" placeholder="(48) 9 0000-0000" /></label>
+      <button class="btn principal largo">Enviar pedido</button>
+    </form>`);
+}
+
+function salvarPedido(e) {
+  e.preventDefault();
+  const f = e.target;
+  const lista = LS.get("cp_pedidos", []);
+  lista.push({ oque: f.oque.value.trim(), bairro: f.bairro.value, contato: f.contato.value.trim(), origem: "pedido" });
+  LS.set("cp_pedidos", lista);
+  fecharModal();
+  aviso("Pedido anotado! Assim que tiver alguém de confiança, a gente te avisa.");
+}
+
+function registrarBuscaVazia(q) {
+  if (!q.trim()) return;
+  const lista = LS.get("cp_pedidos", []);
+  const ultimo = lista[lista.length - 1];
+  if (ultimo && ultimo.oque === q && ultimo.origem === "busca") return;
+  lista.push({ oque: q, bairro: "", contato: "", origem: "busca" });
+  LS.set("cp_pedidos", lista);
 }
 
 // ---------- busca por voz ----------

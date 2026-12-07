@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para abrir rápido e funcionar sem internet.
-const CACHE = "chamaoparca-v1";
-const ARQUIVOS = ["./", "index.html", "style.css", "data.js", "app.js", "icon.svg", "manifest.webmanifest"];
+const CACHE = "chamaoparca-v2";
+const ARQUIVOS = ["./", "index.html", "style.css", "data.js", "app.js", "icon.svg", "parca.svg", "manifest.webmanifest"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)));
