@@ -14,7 +14,7 @@ const MODO = CFG.supabaseUrl && CFG.supabaseKey && !new URLSearchParams(location
   ? "nuvem" : "demo";
 // Se a biblioteca do banco não carregou (sem internet), sb fica vazio e o app usa a última lista guardada.
 const sb = MODO === "nuvem" && window.supabase
-  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, detectSessionInUrl: false } })
+  ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: "pkce" } })
   : null;
 
 const CAMPOS = "id,tipo,nome,categoria,cidade,bairros,whatsapp,horario,desde,descricao,endereco,cardapio,verificado,destaque";
@@ -114,8 +114,13 @@ const Dados = {
     return { logado: true, admin: !!admin, email: s.user.email };
   },
 
-  async entrar(email, senha) {
-    const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+  // Login sem senha: manda um link para o e-mail. O link volta para o site com ?admin=1 e abre o painel.
+  async entrar(email) {
+    if (!sb) throw new Error("Sem conexão com o banco");
+    const { error } = await sb.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: location.origin + location.pathname + "?admin=1", shouldCreateUser: true },
+    });
     if (error) throw error;
   },
 

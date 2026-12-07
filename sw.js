@@ -1,5 +1,5 @@
 // Guarda os arquivos do app para abrir rápido e funcionar sem internet.
-const CACHE = "chamaoparca-v4";
+const CACHE = "chamaoparca-v5";
 const ARQUIVOS = ["./", "index.html", "style.css", "config.js", "data.js", "dados.js", "app.js", "icon.svg", "parca.svg", "manifest.webmanifest"];
 
 self.addEventListener("install", e => {

@@ -350,10 +350,10 @@ async function carregarAdmin() {
       $p.innerHTML = `
         <div class="bloco">
           <h3>Entrar no painel</h3>
+          <p class="suave">Sem senha: a gente manda um link para o seu e-mail. Abra o link <b>neste mesmo aparelho</b>.</p>
           <form class="form" onsubmit="entrarAdmin(event)">
-            <label>E-mail<input name="email" type="email" required autocomplete="username" /></label>
-            <label>Senha<input name="senha" type="password" required autocomplete="current-password" /></label>
-            <button class="btn principal largo">Entrar</button>
+            <label>E-mail<input name="email" type="email" required autocomplete="email" /></label>
+            <button class="btn principal largo">Mandar link de acesso</button>
           </form>
         </div>`;
       return;
@@ -409,11 +409,14 @@ async function carregarAdmin() {
 async function entrarAdmin(e) {
   e.preventDefault();
   const f = e.target;
+  const botao = f.querySelector("button");
+  botao.disabled = true;
   try {
-    await Dados.entrar(f.email.value.trim(), f.senha.value);
-    carregarAdmin();
+    await Dados.entrar(f.email.value.trim());
+    document.getElementById("painel").innerHTML = `<div class="vazio"><img class="vazio-mascote" src="parca.svg" alt="" width="110" height="120" /><p><b>Link enviado!</b></p><p class="suave">Abra o seu e-mail neste aparelho e toque no link. Confira também o spam.</p></div>`;
   } catch (err) {
-    aviso("Não deu para entrar: confira e-mail e senha.");
+    botao.disabled = false;
+    aviso(/rate|seconds/i.test(err.message || "") ? "Muitas tentativas. Espere um pouco e tente de novo." : "Não deu para mandar o link: " + (err.message || err));
   }
 }
 
@@ -836,6 +839,11 @@ document.getElementById("modal").addEventListener("click", e => {
 });
 
 async function iniciar() {
+  const qs = new URLSearchParams(location.search);
+  if (qs.has("admin") || qs.has("code")) {
+    if (Dados.modo === "nuvem") { try { await Dados.sessao(); } catch {} }
+    history.replaceState(null, "", location.pathname + "#/admin");
+  }
   try {
     const promessa = Dados.carregar(estado.cidade);
     if (Dados.lista().length) render(); // mostra a lista guardada enquanto busca a nova
