@@ -1,6 +1,11 @@
 # Protótipo do Chama o Parça
 
-## Como abrir
+## Link na internet
+
+https://jacksonsobrinho78.github.io/chamaoparca/ (GitHub Pages, repositório público jacksonsobrinho78/chamaoparca).
+Para atualizar depois de mudar algum arquivo: `git add -A`, `git commit -m "..."` e `git push` nesta pasta. Leva cerca de 1 minuto para o site mudar.
+
+## Como abrir no computador
 
 1. No computador, abra o PowerShell nesta pasta e rode:
    `python -m http.server 4890 --bind 0.0.0.0`
