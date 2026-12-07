@@ -1,5 +1,5 @@
 // Guarda os arquivos do app para abrir rápido e funcionar sem internet.
-const CACHE = "chamaoparca-v2";
+const CACHE = "chamaoparca-v3";
 const ARQUIVOS = ["./", "index.html", "style.css", "data.js", "app.js", "icon.svg", "parca.svg", "manifest.webmanifest"];
 
 self.addEventListener("install", e => {
@@ -16,7 +16,8 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   e.respondWith(
-    fetch(e.request)
+    // "no-store": ignora a cópia guardada pelo navegador (o GitHub manda guardar por 10 min)
+    fetch(e.request, { cache: "no-store" })
       .then(r => { const copia = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); return r; })
       .catch(() => caches.match(e.request))
   );

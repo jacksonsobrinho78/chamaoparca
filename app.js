@@ -611,5 +611,13 @@ document.getElementById("modal").addEventListener("click", e => { if (e.target.i
 render();
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
+  // Quando chega uma versão nova do app, recarrega a página uma vez sozinho.
+  // (na primeira visita não recarrega: só quando já havia uma versão antiga controlando a página)
+  let recarregou = !navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (recarregou) return;
+    recarregou = true;
+    location.reload();
+  });
 }
