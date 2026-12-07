@@ -1,0 +1,14 @@
+{
+  "name": "Chama o Parça",
+  "short_name": "Chama o Parça",
+  "description": "Os profissionais que os seus vizinhos indicam, a um toque do WhatsApp.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f3",
+  "theme_color": "#0f5c4d",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
