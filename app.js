@@ -1,9 +1,4 @@
-// Chama o Parça — protótipo. Tudo roda no navegador; o que o usuário faz fica salvo no próprio aparelho.
-
-const LS = {
-  get(k, padrao) { try { return JSON.parse(localStorage.getItem(k)) ?? padrao; } catch { return padrao; } },
-  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
-};
+// Chama o Parça — telas e funcionamento. Os dados ficam em dados.js (banco na nuvem ou modo demonstração).
 
 const estado = {
   cidade: LS.get("cp_cidade", "laguna-sc"),
@@ -22,11 +17,7 @@ function semAcento(s) {
 // ---------- dados ----------
 
 function todosProfissionais() {
-  const aprovados = LS.get("cp_aprovados", []);
-  const extras = LS.get("cp_indicacoes", {});
-  return [...PROFISSIONAIS, ...aprovados]
-    .filter(p => p.cidade === estado.cidade)
-    .map(p => ({ ...p, indicacoes: [...(extras[p.id] || []), ...(p.indicacoes || [])] }));
+  return Dados.lista();
 }
 
 function buscarProf(id) {
@@ -120,7 +111,7 @@ function telaInicio() {
         <div class="balao">Precisou?<br/><b>Chama o Parça!</b></div>
         <p class="hero-frase">Gente de confiança que os seus vizinhos indicam, a um toque do WhatsApp.</p>
       </div>
-      <img class="mascote" src="parca.svg" alt="Parça, o mascote, fazendo joinha" width="150" height="164" />
+      <button class="mascote-btn" onclick="tocarParca(this)" aria-label="Falar com o Parça"><img class="mascote" src="parca.svg" alt="Parça, o mascote, fazendo joinha" width="150" height="164" /></button>
     </div>
     <form class="busca" onsubmit="event.preventDefault(); location.hash = '#/busca/' + encodeURIComponent(this.q.value.trim())">
       <input name="q" type="search" placeholder="Do que você precisa? Ex.: encanador" autocomplete="off" />
@@ -147,7 +138,7 @@ function telaInicio() {
       <span>Cadastre-se grátis e receba clientes direto no seu WhatsApp. Sem pagar por cliente.</span>
       <span class="banner-btn">Quero me cadastrar ›</span>
     </a>
-    <p class="rodape">Protótipo · dados de exemplo</p>
+    <p class="rodape">${Dados.modo === "demo" ? "Demonstração · dados de exemplo" : "Versão beta · Laguna/SC"}</p>
   </main>`;
 }
 
@@ -311,7 +302,12 @@ function telaCadastro() {
       <b>Grátis para aparecer.</b> Os clientes chamam você direto no WhatsApp. Você nunca paga por cliente.
       <br/><span class="suave">Quer aparecer no topo? Existe o Destaque por R$ 29,90/mês (os 3 primeiros meses são grátis).</span>
     </div>
-    <form class="form" onsubmit="enviarCadastro(event)">
+    <button class="cadastro-voz" onclick="iniciarEntrevista()">
+      <img src="parca.svg" alt="" width="58" height="64" />
+      <span><b>🎤 Cadastrar falando</b><br/>O Parça faz 6 perguntas rapidinhas e você só responde falando.</span>
+    </button>
+    <p class="suave centro">ou preencha escrevendo:</p>
+    <form class="form" id="form-cadastro" onsubmit="enviarCadastro(event)">
       <label>Seu nome ou nome do negócio<input name="nome" required maxlength="50" placeholder="Ex.: Seu Valdir Encanador" /></label>
       <label>O que você faz
         <select name="categoria" required>
@@ -330,6 +326,8 @@ function telaCadastro() {
       <label>Horário<input name="horario" required maxlength="40" placeholder="Ex.: Seg a sáb, 8h às 18h" /></label>
       <label>Desde que ano trabalha nisso?<input name="desde" type="number" min="1960" max="${new Date().getFullYear()}" placeholder="Ex.: 2015" /></label>
       <label>Conte em poucas palavras o que você faz<textarea name="descricao" required maxlength="200" rows="3" placeholder="Ex.: Vazamento, caixa d'água e desentupimento."></textarea></label>
+      <label>Endereço (se tiver loja ou ponto)<input name="endereco" maxlength="140" placeholder="Ex.: Rua tal, 123 – Centro" /></label>
+      <label>Link do cardápio ou Instagram (opcional)<input name="cardapio" type="url" maxlength="280" placeholder="https://..." /></label>
       <button class="btn principal largo">Enviar cadastro</button>
       <p class="suave centro">A gente confere cada cadastro antes de aparecer no app, para evitar golpe.</p>
     </form>
@@ -337,46 +335,116 @@ function telaCadastro() {
 }
 
 function telaAdmin() {
-  const pendentes = LS.get("cp_cadastros", []);
-  const cliques = LS.get("cp_cliques", {});
-  const pedidos = LS.get("cp_pedidos", []).slice().reverse();
-  const profs = todosProfissionais();
-  const ranking = profs.map(p => ({ p, n: cliques[p.id] || 0 })).filter(x => x.n).sort((a, b) => b.n - a.n);
+  setTimeout(carregarAdmin, 0);
   return `
   ${topo("Painel do dono")}
-  <main class="conteudo">
-    <h2>Cadastros esperando aprovação (${pendentes.length})</h2>
-    ${pendentes.length ? pendentes.map((c, i) => `
+  <main class="conteudo" id="painel"><p class="suave centro" style="margin-top:40px">Carregando…</p></main>`;
+}
+
+async function carregarAdmin() {
+  const $p = document.getElementById("painel");
+  if (!$p) return;
+  try {
+    const s = await Dados.sessao();
+    if (!s.logado) {
+      $p.innerHTML = `
+        <div class="bloco">
+          <h3>Entrar no painel</h3>
+          <form class="form" onsubmit="entrarAdmin(event)">
+            <label>E-mail<input name="email" type="email" required autocomplete="username" /></label>
+            <label>Senha<input name="senha" type="password" required autocomplete="current-password" /></label>
+            <button class="btn principal largo">Entrar</button>
+          </form>
+        </div>`;
+      return;
+    }
+    if (!s.admin) {
+      $p.innerHTML = `<div class="vazio"><p><b>Esta conta (${esc(s.email)}) não é dona do painel.</b></p><button class="btn secundario" onclick="sairAdmin()">Sair</button></div>`;
+      return;
+    }
+    const d = await Dados.painel(estado.cidade);
+    const nomes = {};
+    [...d.noAr, ...Dados.lista()].forEach(p => { nomes[p.id] = p.nome; });
+    const ranking = Object.entries(d.cliques).map(([id, n]) => ({ nome: nomes[id] || "(removido)", n })).sort((a, b) => b.n - a.n);
+    const linhaProf = (c, pendente) => `
       <div class="bloco">
-        <b>${esc(c.nome)}</b> · ${categoria(c.categoria).icone} ${esc(categoria(c.categoria).nome)}<br/>
-        <span class="suave">WhatsApp ${esc(c.whatsappTexto)} · ${esc(c.bairros.join(", ") || "sem bairro")}</span>
-        <p>${esc(c.descricao)}</p>
+        <b>${esc(c.nome)}</b> · ${categoria(c.categoria).icone} ${esc(categoria(c.categoria).nome)}
+        ${pendente ? "" : `<div class="cartao-selos">${selos(c)}</div>`}
+        <div class="suave">WhatsApp <a href="https://wa.me/${esc(c.whatsapp)}" target="_blank" rel="noopener">${esc(formatarFone(c.whatsapp))}</a> · ${esc((c.bairros || []).join(", ") || "sem bairro")}</div>
+        ${pendente ? `<p>${esc(c.descricao)}</p><div class="suave">${esc(c.horario || "")}${c.endereco ? " · " + esc(c.endereco) : ""}</div>` : ""}
         <div class="linha-btns">
-          <button class="btn pequeno" onclick="aprovar(${i}, false)">Aprovar</button>
-          <button class="btn pequeno verde" onclick="aprovar(${i}, true)">Aprovar + Verificado</button>
-          <button class="btn pequeno perigo" onclick="recusar(${i})">Recusar</button>
+          ${pendente ? `
+            <button class="btn pequeno" onclick="acaoAdmin('aprovar', '${c.id}', false)">Aprovar</button>
+            <button class="btn pequeno verde" onclick="acaoAdmin('aprovar', '${c.id}', true)">Aprovar + Verificado</button>
+            <button class="btn pequeno perigo" onclick="acaoAdmin('recusar', '${c.id}')">Recusar</button>` : `
+            <button class="btn pequeno" onclick="acaoAdmin('destaque', '${c.id}', ${!c.destaque})">${c.destaque ? "Tirar destaque" : "⭐ Dar destaque"}</button>
+            <button class="btn pequeno" onclick="acaoAdmin('verificado', '${c.id}', ${!c.verificado})">${c.verificado ? "Tirar verificado" : "✔ Verificar"}</button>
+            <button class="btn pequeno perigo" onclick="acaoAdmin('recusar', '${c.id}')">Tirar do ar</button>`}
         </div>
-      </div>`).join("") : `<p class="suave">Nenhum cadastro novo.</p>`}
+      </div>`;
+    $p.innerHTML = `
+      <p class="suave">Entrou como ${esc(s.email)} · <a href="javascript:sairAdmin()">sair</a>${Dados.modo === "demo" ? " · modo demonstração" : ""}</p>
 
-    <h2>O que o povo pediu e não achou</h2>
-    ${pedidos.length ? `<div class="bloco">${pedidos.map(x => `<div class="linha-ranking"><span>${esc(x.oque)}${x.bairro ? ` <span class="suave">(${esc(x.bairro)})</span>` : ""}${x.contato ? ` <span class="suave">· ${esc(x.contato)}</span>` : ""}</span><span class="suave">${esc(x.origem)}</span></div>`).join("")}</div>` : `<p class="suave">Nenhum pedido ainda.</p>`}
-    <p class="suave">É a sua lista de quem cadastrar primeiro.</p>
+      <h2>Cadastros esperando aprovação (${d.pendentes.length})</h2>
+      ${d.pendentes.length ? d.pendentes.map(c => linhaProf(c, true)).join("") : `<p class="suave">Nenhum cadastro novo.</p>`}
 
-    <h2>Cliques no WhatsApp (neste aparelho)</h2>
-    ${ranking.length ? `<div class="bloco">${ranking.map(x => `<div class="linha-ranking"><span>${esc(x.p.nome)}</span><b>${x.n}</b></div>`).join("")}</div>` : `<p class="suave">Ainda sem cliques.</p>`}
-    <p class="suave">Na versão de verdade, esse número é o que você mostra ao profissional para vender o Destaque.</p>
+      <h2>O que o povo pediu e não achou</h2>
+      ${d.pedidos.length ? `<div class="bloco">${d.pedidos.map(x => `<div class="linha-ranking"><span>${esc(x.oque)}${x.bairro ? ` <span class="suave">(${esc(x.bairro)})</span>` : ""}${x.contato ? ` <span class="suave">· ${esc(x.contato)}</span>` : ""}</span><span class="suave">${x.origem === "busca" ? "buscou" : "pediu"}</span></div>`).join("")}</div>` : `<p class="suave">Nenhum pedido ainda.</p>`}
+      <p class="suave">É a sua lista de quem cadastrar primeiro.</p>
 
-    <button class="btn secundario largo" onclick="zerarDados()">Apagar dados de teste deste aparelho</button>
-  </main>`;
+      <h2>Cliques no WhatsApp</h2>
+      ${ranking.length ? `<div class="bloco">${ranking.map(x => `<div class="linha-ranking"><span>${esc(x.nome)}</span><b>${x.n}</b></div>`).join("")}</div>` : `<p class="suave">Ainda sem cliques.</p>`}
+      <p class="suave">Esse número é o que você mostra ao profissional para vender o Destaque.</p>
+
+      <h2>No ar (${d.noAr.length})</h2>
+      ${d.noAr.map(c => linhaProf(c, false)).join("") || `<p class="suave">Ninguém aprovado ainda.</p>`}
+
+      ${Dados.modo === "demo" ? `<button class="btn secundario largo" onclick="zerarDados()">Apagar dados de teste deste aparelho</button>` : ""}`;
+  } catch (e) {
+    console.error(e);
+    $p.innerHTML = `<div class="vazio"><p><b>Não consegui carregar o painel.</b></p><p class="suave">${esc(e.message || e)}</p><button class="btn secundario" onclick="carregarAdmin()">Tentar de novo</button></div>`;
+  }
+}
+
+async function entrarAdmin(e) {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await Dados.entrar(f.email.value.trim(), f.senha.value);
+    carregarAdmin();
+  } catch (err) {
+    aviso("Não deu para entrar: confira e-mail e senha.");
+  }
+}
+
+async function sairAdmin() {
+  await Dados.sair();
+  carregarAdmin();
+}
+
+async function acaoAdmin(acao, id, valor) {
+  try {
+    if (acao === "aprovar") await Dados.aprovar(id, valor);
+    else if (acao === "recusar") { if (!confirm("Tem certeza?")) return; await Dados.recusar(id); }
+    else await Dados.alternar(id, acao, valor);
+    await Dados.carregar(estado.cidade);
+    carregarAdmin();
+    aviso("Feito!");
+  } catch (e) {
+    aviso("Não deu certo: " + (e.message || e));
+  }
+}
+
+function formatarFone(n) {
+  const d = String(n).replace(/^55/, "");
+  return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : n;
 }
 
 // ---------- ações ----------
 
 function chamarWhats(id) {
   const p = buscarProf(id);
-  const cliques = LS.get("cp_cliques", {});
-  cliques[id] = (cliques[id] || 0) + 1;
-  LS.set("cp_cliques", cliques);
+  Dados.clicar(id);
   const msg = p.tipo === "comercio"
     ? `Oi, ${p.nome}! Vi vocês no Chama o Parça e quero fazer um pedido.`
     : `Oi, ${p.nome}! Te achei no Chama o Parça. Preciso de um orçamento de ${categoria(p.categoria).nome.toLowerCase()}.`;
@@ -398,74 +466,76 @@ function abrirIndicacao(id) {
     </form>`);
 }
 
-function salvarIndicacao(e, id) {
+async function salvarIndicacao(e, id) {
   e.preventDefault();
   const f = e.target;
-  const extras = LS.get("cp_indicacoes", {});
-  extras[id] = [{ autor: f.autor.value.trim(), nota: Number(f.nota.value), texto: f.texto.value.trim() }, ...(extras[id] || [])];
-  LS.set("cp_indicacoes", extras);
-  fecharModal();
-  render();
-  aviso("Valeu! Sua indicação ajuda os vizinhos.");
+  const botao = f.querySelector("button");
+  botao.disabled = true;
+  try {
+    await Dados.indicar(id, { autor: f.autor.value.trim(), nota: Number(f.nota.value), texto: f.texto.value.trim() });
+    fecharModal();
+    render();
+    aviso("Valeu! Sua indicação ajuda os vizinhos.");
+  } catch (err) {
+    botao.disabled = false;
+    aviso("Não consegui publicar agora. Confira a internet e tente de novo.");
+  }
 }
 
-function enviarCadastro(e) {
+async function enviarCadastro(e) {
   e.preventDefault();
   const f = e.target;
-  const digitos = f.whatsapp.value.replace(/\D/g, "");
-  if (digitos.length < 10) { aviso("Confira o número do WhatsApp (com DDD)."); return; }
+  let digitos = f.whatsapp.value.replace(/\D/g, "").replace(/^0+/, "");
+  if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
+  if (digitos.length < 10 || digitos.length > 11) { aviso("Confira o número do WhatsApp (com DDD)."); f.whatsapp.focus(); return; }
   const bairros = [...f.querySelectorAll("input[name=bairros]:checked")].map(i => i.value);
   if (!bairros.length) { aviso("Marque pelo menos um bairro."); return; }
-  const pend = LS.get("cp_cadastros", []);
-  pend.push({
+  const cat = categoria(f.categoria.value);
+  const cadastro = {
+    tipo: cat.grupo === "comer" ? "comercio" : "servico",
     nome: f.nome.value.trim(), categoria: f.categoria.value, cidade: estado.cidade,
-    whatsapp: "55" + digitos, whatsappTexto: f.whatsapp.value.trim(), bairros,
-    horario: f.horario.value.trim(), desde: Number(f.desde.value) || new Date().getFullYear(),
+    whatsapp: "55" + digitos, bairros,
+    horario: f.horario.value.trim(), desde: Number(f.desde.value) || null,
     descricao: f.descricao.value.trim(),
-  });
-  LS.set("cp_cadastros", pend);
+    endereco: f.endereco.value.trim() || null, cardapio: f.cardapio.value.trim() || null,
+  };
+  const botao = f.querySelector("button.principal");
+  botao.disabled = true;
+  botao.textContent = "Enviando…";
+  try {
+    await Dados.cadastrar(cadastro);
+  } catch (err) {
+    console.error(err);
+    botao.disabled = false;
+    botao.textContent = "Enviar cadastro";
+    aviso("Não consegui enviar agora. Confira a internet e tente de novo.");
+    return;
+  }
   $app.innerHTML = `
     ${topo("Cadastro enviado", false)}
     <main class="conteudo">
       <div class="vazio">
-        <div class="vazio-icone">🎉</div>
-        <p><b>Recebemos seu cadastro!</b></p>
+        <img class="vazio-mascote" src="parca.svg" alt="" width="110" height="120" />
+        <p><b>Recebemos seu cadastro, parça!</b></p>
         <p class="suave">Vamos conferir e avisar você pelo WhatsApp quando seu perfil estiver no ar.</p>
         <a class="btn principal" href="#/">Voltar ao início</a>
-        <p class="suave" style="margin-top:24px">Protótipo: para aprovar, abra <a href="#/admin">#/admin</a>.</p>
+        ${Dados.modo === "demo" ? `<p class="suave" style="margin-top:24px">Demonstração: para aprovar, abra <a href="#/admin">#/admin</a>.</p>` : ""}
       </div>
     </main>`;
   window.scrollTo(0, 0);
 }
 
-function aprovar(i, verificado) {
-  const pend = LS.get("cp_cadastros", []);
-  const c = pend.splice(i, 1)[0];
-  const aprovados = LS.get("cp_aprovados", []);
-  aprovados.push({ ...c, id: "n" + Date.now(), verificado, destaque: false, indicacoes: [] });
-  LS.set("cp_aprovados", aprovados);
-  LS.set("cp_cadastros", pend);
-  render();
-  aviso(`${c.nome} já aparece no app.`);
-}
-
-function recusar(i) {
-  const pend = LS.get("cp_cadastros", []);
-  pend.splice(i, 1);
-  LS.set("cp_cadastros", pend);
-  render();
-}
-
 function zerarDados() {
   if (!confirm("Apagar indicações, cadastros e cliques de teste deste aparelho?")) return;
-  ["cp_indicacoes", "cp_cadastros", "cp_aprovados", "cp_cliques", "cp_pedidos"].forEach(k => localStorage.removeItem(k));
-  render();
+  Dados.zerarDemo();
+  Dados.carregar(estado.cidade).then(render);
   aviso("Dados de teste apagados.");
 }
 
-function escolherCidade(id) {
+async function escolherCidade(id) {
   estado.cidade = id;
   LS.set("cp_cidade", id);
+  await Dados.carregar(id).catch(() => {});
   location.hash = "#/";
 }
 
@@ -502,60 +572,214 @@ function abrirPedido(oQue = "") {
     </form>`);
 }
 
-function salvarPedido(e) {
+async function salvarPedido(e) {
   e.preventDefault();
   const f = e.target;
-  const lista = LS.get("cp_pedidos", []);
-  lista.push({ oque: f.oque.value.trim(), bairro: f.bairro.value, contato: f.contato.value.trim(), origem: "pedido" });
-  LS.set("cp_pedidos", lista);
-  fecharModal();
-  aviso("Pedido anotado! Assim que tiver alguém de confiança, a gente te avisa.");
+  try {
+    await Dados.pedir({ oque: f.oque.value.trim(), bairro: f.bairro.value || null, contato: f.contato.value.trim() || null, origem: "pedido", cidade: estado.cidade });
+    fecharModal();
+    aviso("Pedido anotado! Assim que tiver alguém de confiança, a gente te avisa.");
+  } catch (err) {
+    aviso("Não consegui enviar agora. Tente de novo.");
+  }
 }
 
+const buscasRegistradas = new Set();
 function registrarBuscaVazia(q) {
-  if (!q.trim()) return;
-  const lista = LS.get("cp_pedidos", []);
-  const ultimo = lista[lista.length - 1];
-  if (ultimo && ultimo.oque === q && ultimo.origem === "busca") return;
-  lista.push({ oque: q, bairro: "", contato: "", origem: "busca" });
-  LS.set("cp_pedidos", lista);
+  const t = q.trim().slice(0, 100);
+  if (!t || buscasRegistradas.has(t)) return;
+  buscasRegistradas.add(t);
+  Dados.pedir({ oque: t, origem: "busca", cidade: estado.cidade }).catch(() => {});
 }
 
-// ---------- busca por voz ----------
+// ---------- voz ----------
 
 let reconhecendo = null;
-function buscarPorVoz(botao) {
-  const Reconhecedor = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Reconhecedor || !window.isSecureContext) {
-    aviso("Este navegador não liberou o microfone aqui. Toque na caixa de busca e use o 🎤 do teclado do celular.");
-    botao.form.q.focus();
-    return;
-  }
-  if (reconhecendo) { reconhecendo.stop(); return; }
-  const r = new Reconhecedor();
+
+function vozDisponivel() {
+  return !!(window.SpeechRecognition || window.webkitSpeechRecognition) && window.isSecureContext;
+}
+
+// Escuta uma fala. aoOuvir(texto parcial), aoTerminar(texto final). Devolve false se não deu para ligar o microfone.
+function ouvir({ aoOuvir = () => {}, aoTerminar = () => {}, aoComecar = () => {} }) {
+  if (!vozDisponivel()) return false;
+  if (reconhecendo) { reconhecendo.stop(); return true; }
+  const r = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
   r.lang = "pt-BR";
   r.interimResults = true;
   r.maxAlternatives = 1;
   reconhecendo = r;
-  botao.classList.add("ouvindo");
-  botao.form.q.placeholder = "Pode falar… ex.: “preciso de um encanador”";
   let texto = "";
-  r.onresult = e => {
-    texto = [...e.results].map(x => x[0].transcript).join(" ");
-    botao.form.q.value = texto;
-  };
+  r.onresult = e => { texto = [...e.results].map(x => x[0].transcript).join(" "); aoOuvir(texto); };
   r.onerror = e => {
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") aviso("Libere o microfone para buscar falando.");
-    else if (e.error === "no-speech") aviso("Não ouvi nada. Tente de novo.");
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") aviso("Libere o microfone para usar a voz.");
+    else if (e.error === "no-speech") aviso("Não ouvi nada. Toque no 🎤 e tente de novo.");
   };
-  r.onend = () => {
-    reconhecendo = null;
-    botao.classList.remove("ouvindo");
-    botao.form.q.placeholder = "Do que você precisa? Ex.: encanador";
-    const limpo = limparFala(texto);
-    if (limpo) location.hash = "#/busca/" + encodeURIComponent(limpo);
-  };
+  r.onend = () => { reconhecendo = null; aoTerminar(texto.trim()); };
   r.start();
+  aoComecar();
+  return true;
+}
+
+function buscarPorVoz(botao) {
+  const input = botao.form.q;
+  const ok = ouvir({
+    aoComecar: () => { botao.classList.add("ouvindo"); input.placeholder = "Pode falar… ex.: “preciso de um encanador”"; },
+    aoOuvir: t => { input.value = t; },
+    aoTerminar: t => {
+      botao.classList.remove("ouvindo");
+      input.placeholder = "Do que você precisa? Ex.: encanador";
+      const limpo = limparFala(t);
+      if (limpo) location.hash = "#/busca/" + encodeURIComponent(limpo);
+    },
+  });
+  if (!ok) {
+    aviso("Este navegador não liberou o microfone aqui. Toque na caixa de busca e use o 🎤 do teclado do celular.");
+    input.focus();
+  }
+}
+
+// ---------- tocar no Parça ----------
+
+function tocarParca(el) {
+  el.classList.remove("pulo"); void el.offsetWidth; el.classList.add("pulo");
+  abrirModal(`
+    <div class="pedido-topo"><img src="parca.svg" alt="" width="64" height="70" /><h3>E aí, parça! Do que você precisa?</h3></div>
+    <div class="menu-parca">
+      <button class="btn principal largo" onclick="fecharModal(); buscarPorVoz(document.querySelector('.busca .mic'))">🎤 Falar o que eu preciso</button>
+      <button class="btn secundario largo" onclick="abrirPedido()">🙋 Não achei, pede pra mim</button>
+      <button class="btn secundario largo" onclick="fecharModal(); irParaEntrevista()">🧰 Quero me cadastrar (falando)</button>
+    </div>`);
+}
+
+function irParaEntrevista() {
+  if (!location.hash.startsWith("#/cadastro")) location.hash = "#/cadastro";
+  setTimeout(iniciarEntrevista, 150);
+}
+
+// ---------- cadastro falado: o Parça entrevista ----------
+
+const PERGUNTAS = [
+  { campo: "nome", pergunta: "Qual é o seu nome, ou o nome do seu negócio?", exemplo: "Ex.: “Seu Valdir Encanador”" },
+  { campo: "categoria", pergunta: "O que você faz?", exemplo: "Ex.: “sou eletricista” ou “tenho uma pizzaria”" },
+  { campo: "whatsapp", pergunta: "Qual o seu WhatsApp, com DDD?", exemplo: "Ex.: “48 9 9999 1234”" },
+  { campo: "bairros", pergunta: "Quais bairros você atende?", exemplo: "Ex.: “Centro, Magalhães e Mar Grosso” ou “a cidade toda”" },
+  { campo: "horario", pergunta: "Qual o seu horário de trabalho?", exemplo: "Ex.: “de segunda a sábado, das 8 às 18”" },
+  { campo: "descricao", pergunta: "Agora conta rapidinho o que você faz de serviço.", exemplo: "Ex.: “conserto vazamento, troco chuveiro e desentupo pia”" },
+];
+
+let entrevista = null;
+
+function iniciarEntrevista() {
+  entrevista = { passo: 0, respostas: {} };
+  mostrarPergunta(false);
+}
+
+function mostrarPergunta(ouvirJa = true) {
+  const q = PERGUNTAS[entrevista.passo];
+  const atual = entrevista.respostas[q.campo] || "";
+  abrirModal(`
+    <div class="entrevista">
+      <div class="entrevista-passos">${PERGUNTAS.map((_, i) => `<span class="${i <= entrevista.passo ? "on" : ""}"></span>`).join("")}</div>
+      <div class="pedido-topo"><img src="parca.svg" alt="" width="64" height="70" /><div class="balao balao-modal">${esc(q.pergunta)}</div></div>
+      <p class="suave">${esc(q.exemplo)}</p>
+      <textarea id="resposta" rows="2" maxlength="200" placeholder="Toque no microfone e fale, ou escreva aqui">${esc(atual)}</textarea>
+      <div id="entendi" class="entendi"></div>
+      <button id="mic-grande" class="mic-grande" onclick="ouvirResposta()" aria-label="Responder falando">🎤</button>
+      <div class="linha-btns dupla">
+        <button class="btn secundario" onclick="passoEntrevista(-1)" ${entrevista.passo === 0 ? "disabled" : ""}>‹ Voltar</button>
+        <button class="btn principal" onclick="passoEntrevista(1)">${entrevista.passo === PERGUNTAS.length - 1 ? "Terminar ✔" : "Próxima ›"}</button>
+      </div>
+    </div>`);
+  document.getElementById("resposta").addEventListener("input", mostrarEntendi);
+  mostrarEntendi();
+  if (ouvirJa && vozDisponivel()) ouvirResposta();
+}
+
+function ouvirResposta() {
+  const $r = document.getElementById("resposta");
+  const $m = document.getElementById("mic-grande");
+  const ok = ouvir({
+    aoComecar: () => { $m.classList.add("ouvindo"); $m.textContent = "Ouvindo…"; },
+    aoOuvir: t => { $r.value = t; mostrarEntendi(); },
+    aoTerminar: () => { $m.classList.remove("ouvindo"); $m.textContent = "🎤"; mostrarEntendi(); },
+  });
+  if (!ok) { aviso("Aqui o microfone do app não funciona. Use o 🎤 do teclado do celular."); $r.focus(); }
+}
+
+// Mostra o que o app entendeu (categoria, número, bairros), para a pessoa conferir.
+function mostrarEntendi() {
+  const q = PERGUNTAS[entrevista.passo];
+  const t = document.getElementById("resposta").value;
+  const $e = document.getElementById("entendi");
+  let html = "";
+  if (t.trim()) {
+    if (q.campo === "categoria") {
+      const c = acharCategoria(t);
+      html = c ? `Entendi: <b>${c.icone} ${esc(c.nome)}</b>` : `Não achei essa categoria. Você escolhe na lista no final.`;
+    } else if (q.campo === "whatsapp") {
+      const n = acharTelefone(t);
+      html = n ? `Entendi: <b>${esc(formatarFone(n))}</b>` : `Fala o número com DDD, ex.: 48 9 9999 1234`;
+    } else if (q.campo === "bairros") {
+      const b = acharBairros(t);
+      html = b.length ? `Entendi: <b>${b.map(esc).join(", ")}</b>` : `Não reconheci os bairros. Você marca na lista no final.`;
+    }
+  }
+  $e.innerHTML = html;
+}
+
+function passoEntrevista(dir) {
+  if (reconhecendo) reconhecendo.stop();
+  const q = PERGUNTAS[entrevista.passo];
+  entrevista.respostas[q.campo] = document.getElementById("resposta").value.trim();
+  const prox = entrevista.passo + dir;
+  if (prox < 0) return;
+  if (prox >= PERGUNTAS.length) return terminarEntrevista();
+  entrevista.passo = prox;
+  mostrarPergunta(dir > 0);
+}
+
+function terminarEntrevista() {
+  fecharModal();
+  const r = entrevista.respostas;
+  const f = document.getElementById("form-cadastro");
+  if (!f) return;
+  const primeira = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  f.nome.value = primeira(r.nome || "");
+  const c = acharCategoria(r.categoria || "");
+  if (c) f.categoria.value = c.id;
+  const n = acharTelefone(r.whatsapp || "");
+  if (n) f.whatsapp.value = formatarFone(n);
+  const bs = acharBairros(r.bairros || "");
+  f.querySelectorAll("input[name=bairros]").forEach(i => { i.checked = bs.includes(i.value); });
+  f.horario.value = primeira(r.horario || "").slice(0, 40);
+  f.descricao.value = primeira(r.descricao || "").slice(0, 200);
+  f.scrollIntoView({ behavior: "smooth", block: "start" });
+  aviso("Pronto! Confere se está tudo certo e toca em “Enviar cadastro”.");
+}
+
+function acharCategoria(fala) {
+  const palavras = semAcento(fala).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 2).map(w => w.length > 4 ? w.slice(0, -1) : w);
+  let melhor = null, pontos = 0;
+  for (const c of CATEGORIAS) {
+    const texto = semAcento(`${c.nome} ${c.id} ${c.termos || ""}`);
+    const n = palavras.filter(w => texto.includes(w)).length;
+    if (n > pontos) { melhor = c; pontos = n; }
+  }
+  return melhor;
+}
+
+function acharTelefone(fala) {
+  let d = fala.replace(/\D/g, "").replace(/^0+/, "");
+  if (d.startsWith("55") && d.length >= 12) d = d.slice(2);
+  return d.length === 10 || d.length === 11 ? d : "";
+}
+
+function acharBairros(fala) {
+  const t = semAcento(fala);
+  const todos = BAIRROS[estado.cidade] || [];
+  if (/(todos|toda|qualquer|inteira)/.test(t)) return [...todos];
+  return todos.filter(b => t.includes(semAcento(b)));
 }
 
 // Tira as palavras de "conversa" da frase falada: "preciso de um encanador urgente" -> "encanador"
@@ -607,8 +831,24 @@ function render() {
 }
 
 window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
-document.getElementById("modal").addEventListener("click", e => { if (e.target.id === "modal" || e.target.classList.contains("fechar")) fecharModal(); });
-render();
+document.getElementById("modal").addEventListener("click", e => {
+  if (e.target.id === "modal" || e.target.classList.contains("fechar")) { if (reconhecendo) reconhecendo.stop(); fecharModal(); }
+});
+
+async function iniciar() {
+  try {
+    const promessa = Dados.carregar(estado.cidade);
+    if (Dados.lista().length) render(); // mostra a lista guardada enquanto busca a nova
+    await promessa;
+    render();
+  } catch (e) {
+    console.error(e);
+    if (Dados.lista().length) { render(); aviso("Sem internet: mostrando a última lista guardada."); }
+    else $app.innerHTML = `<main class="conteudo"><div class="vazio"><img class="vazio-mascote" src="parca.svg" alt="" width="110" height="120" /><p><b>Não consegui carregar.</b></p><p class="suave">Confira a internet e tente de novo.</p><button class="btn principal" onclick="location.reload()">Tentar de novo</button></div></main>`;
+  }
+}
+$app.innerHTML = `<main class="conteudo"><p class="suave centro" style="margin-top:80px">Carregando…</p></main>`;
+iniciar();
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});

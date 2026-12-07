@@ -242,3 +242,36 @@ legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
 .linha-btns.dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .linha-btns.dupla .btn { padding: 12px 8px; font-size: 14px; }
 .linha-btns.dupla .btn:only-child { grid-column: 1 / -1; }
+
+/* ---------- Parça clicável, menu e entrevista falada ---------- */
+.mascote-btn { background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mascote-btn.pulo .mascote { animation: pulo .5s ease; }
+@keyframes pulo { 0% { transform: translateY(0); } 35% { transform: translateY(-16px) rotate(-4deg); } 70% { transform: translateY(0) rotate(2deg); } 100% { transform: none; } }
+.menu-parca { display: flex; flex-direction: column; gap: 0; margin-top: 6px; }
+.menu-parca .btn.largo { margin-top: 10px; }
+
+.cadastro-voz {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 16px; text-align: left;
+  background: linear-gradient(160deg, var(--verde) 0%, var(--verde-2) 100%); color: #fff;
+  border: 0; border-radius: var(--raio); padding: 12px 14px; font-size: 14px; line-height: 1.35;
+  box-shadow: 0 6px 16px rgba(15,92,77,.25);
+}
+.cadastro-voz b { font-size: 17px; color: var(--amarelo); }
+.cadastro-voz img { background: #fff; border-radius: 50%; padding: 2px; }
+
+.entrevista textarea { margin-top: 4px; }
+.entrevista-passos { display: flex; gap: 6px; margin: 0 34px 14px 0; }
+.entrevista-passos span { flex: 1; height: 5px; border-radius: 9px; background: var(--borda); }
+.entrevista-passos span.on { background: var(--verde); }
+.balao-modal { margin: 0; box-shadow: none; border: 1.5px solid var(--borda); border-radius: 18px 18px 18px 4px; font-weight: 600; }
+.balao-modal::after { display: none; }
+.entendi { min-height: 22px; font-size: 14px; color: var(--verde); margin: 8px 2px 0; }
+.mic-grande {
+  display: block; margin: 12px auto 4px; width: 84px; height: 84px; border-radius: 50%; border: 0;
+  background: var(--amarelo); font-size: 34px; box-shadow: 0 6px 16px rgba(224,168,0,.4);
+}
+.mic-grande.ouvindo { background: #ff6b6b; color: #fff; font-size: 15px; font-weight: 700; animation: pulsar-grande 1s infinite; }
+@keyframes pulsar-grande { 50% { box-shadow: 0 0 0 14px rgba(255,107,107,.25); } }
+.btn:disabled { opacity: .45; }
+.pedido-topo > .balao, .pedido-topo > h3 { flex: 1; min-width: 0; }
+.modal-caixa { max-height: 92vh; overflow-y: auto; }
